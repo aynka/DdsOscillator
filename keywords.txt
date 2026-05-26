@@ -1,0 +1,15 @@
+# Syntax coloring for DdsOscillator
+# Format: keyword<TAB>token-type
+
+DdsOscillator	KEYWORD1
+
+begin	KEYWORD2
+setFrequency	KEYWORD2
+setRange	KEYWORD2
+reset	KEYWORD2
+next	KEYWORD2
+nextRaw	KEYWORD2
+peek	KEYWORD2
+advance	KEYWORD2
+
+DDS_TABLE_SIZE	LITERAL1
