@@ -253,4 +253,4 @@ Requires only `<math.h>` (`sinf`), which is available on all Arduino-compatible 
 
 ## License
 
-see [UNLICENSE](UNLICENSE) for full text.
+see [LICENSE](LICENSE) for full text.
