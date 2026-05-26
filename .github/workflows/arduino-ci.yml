@@ -1,0 +1,105 @@
+# ============================================================================
+# arduino-ci.yml — DdsOscillator continuous integration
+#
+# Runs on every push / pull-request to main or master:
+#   1. arduino-lint  — verifies Library Manager submission compliance (strict)
+#   2. compile       — builds both examples on four representative boards
+#
+# The boards cover the three major Arduino ecosystems:
+#   • AVR   (Uno 2 KB / Mega 8 KB)  — confirms DDS_TABLE_SIZE 256 fits in RAM
+#   • SAMD  (Zero ARM M0+)          — 32-bit ARM baseline
+#   • ESP32                         — Xtensa + non-AVR toolchain
+#
+# All boards must pass before a PR can be merged.
+# ============================================================================
+
+name: Arduino CI
+
+on:
+  push:
+    branches: ["main", "master"]
+  pull_request:
+    branches: ["main", "master"]
+  workflow_dispatch:      # allow manual trigger from the Actions tab
+
+jobs:
+  # --------------------------------------------------------------------------
+  # LINT — arduino-lint in "submit" mode enforces the same rules the Arduino
+  # Library Manager checks when evaluating a new submission.  "strict"
+  # compliance treats warnings as errors so the library stays clean.
+  # --------------------------------------------------------------------------
+  lint:
+    name: Arduino Lint
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: arduino/arduino-lint-action@v1
+        with:
+          library-manager: submit   # rules for a first-time Library Manager submission
+          compliance: strict        # warnings are treated as errors
+
+  # --------------------------------------------------------------------------
+  # COMPILE — matrix job: every example × every target board.
+  # fail-fast: false so all boards report failures in a single run.
+  # --------------------------------------------------------------------------
+  compile:
+    name: "${{ matrix.board.name }}"
+    runs-on: ubuntu-latest
+    needs: lint           # only compile if linting passes
+
+    strategy:
+      fail-fast: false
+      matrix:
+        board:
+
+          - name:  "Uno · AVR 2 KB"
+            slug:  uno-avr
+            fqbn:  arduino:avr:uno
+            platforms: |
+              - name: arduino:avr
+
+          - name:  "Mega 2560 · AVR 8 KB"
+            slug:  mega-avr
+            fqbn:  "arduino:avr:mega:cpu=atmega2560"
+            platforms: |
+              - name: arduino:avr
+
+          - name:  "Zero · SAMD ARM M0+"
+            slug:  zero-samd
+            fqbn:  arduino:samd:arduino_zero_native
+            platforms: |
+              - name: arduino:samd
+
+          - name:  "ESP32"
+            slug:  esp32
+            fqbn:  esp32:esp32:esp32
+            platforms: |
+              - name: esp32:esp32
+                source-url: https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compile examples
+        uses: arduino/compile-sketches@v1
+        with:
+          fqbn: ${{ matrix.board.fqbn }}
+          platforms: ${{ matrix.board.platforms }}
+          sketch-paths: |
+            - examples/BasicOscillator
+            - examples/MultiOscillator
+          enable-deltas-report: true          # records flash + RAM usage
+          sketches-report-path: sketches-reports
+
+      # Upload the size report so it is accessible in the Actions run summary.
+      # On PRs you can compare these artifacts between branches manually, or
+      # wire in arduino/report-size-deltas for automatic PR comments.
+      - name: Upload size report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: size-report-${{ matrix.board.slug }}
+          path: sketches-reports/
+          if-no-files-found: warn
